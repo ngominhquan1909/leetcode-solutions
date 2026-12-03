@@ -1,49 +1,62 @@
 import java.util.*;
 
 class Solution {
-    public List<String> wordBreak(String s, List<String> wordDict) {
-        // Convert wordDict to a HashSet for O(1) lookup time
-        Set<String> wordSet = new HashSet<>(wordDict);
-        // Memoization map: index -> list of valid sentences starting from that index
-        Map<Integer, List<String>> memo = new HashMap<>();
-        
-        return dfs(s, 0, wordSet, memo);
+    private static class TrieNode {
+        TrieNode[] children = new TrieNode[26];
+        boolean isWord = false;
     }
 
-    private List<String> dfs(String s, int start, Set<String> wordSet, Map<Integer, List<String>> memo) {
-        // Return cached result if this starting index has already been computed
-        if (memo.containsKey(start)) {
-            return memo.get(start);
+    public List<String> wordBreak(String s, List<String> wordDict) {
+        TrieNode root = new TrieNode();
+        for (String word : wordDict) {
+            TrieNode curr = root;
+            for (int i = 0; i < word.length(); i++) {
+                int idx = word.charAt(i) - 'a';
+                if (curr.children[idx] == null) {
+                    curr.children[idx] = new TrieNode();
+                }
+                curr = curr.children[idx];
+            }
+            curr.isWord = true;
         }
 
         List<String> results = new ArrayList<>();
-
-        // Base case: reached the end of the string
-        if (start == s.length()) {
-            results.add("");
-            return results;
-        }
-
-        // Try every possible end index for a substring starting at 'start'
-        for (int end = start + 1; end <= s.length(); end++) {
-            String prefix = s.substring(start, end);
-            
-            if (wordSet.contains(prefix)) {
-                // Recursively solve for the remaining substring
-                List<String> suffixSentences = dfs(s, end, wordSet, memo);
-                
-                for (String suffix : suffixSentences) {
-                    if (suffix.isEmpty()) {
-                        results.add(prefix);
-                    } else {
-                        results.add(prefix + " " + suffix);
-                    }
-                }
-            }
-        }
-
-        memo.put(start, results);
+        backtrack(s, 0, root, root, new StringBuilder(), results);
         return results;
+    }
+
+    private void backtrack(String s, int index, TrieNode root, TrieNode curr, 
+                           StringBuilder path, List<String> results) {
+        if (index == s.length()) {
+            // Only valid if we just completed a word at the very end of s
+            if (curr == root) {
+                // Remove the trailing space before adding to results
+                results.add(path.substring(0, path.length() - 1));
+            }
+            return;
+        }
+
+        int charIdx = s.charAt(index) - 'a';
+        TrieNode next = curr.children[charIdx];
+        if (next == null) {
+            return; // Dead end: no word in dictionary matches this prefix
+        }
+
+        int prevLen = path.length();
+        path.append(s.charAt(index));
+
+        // Option 1: Complete the current word here and start a new word from root
+        if (next.isWord) {
+            path.append(' ');
+            backtrack(s, index + 1, root, root, path, results);
+            path.setLength(prevLen + 1); // Backtrack the space
+        }
+
+        // Option 2: Keep extending the current word deeper into the Trie
+        backtrack(s, index + 1, root, next, path, results);
+
+        // Backtrack the appended character
+        path.setLength(prevLen);
     }
 }
 
