@@ -1,10 +1,5 @@
-import java.util.Arrays;
-import java.util.LinkedList;
-import java.util.Queue;
-
 public class Codec {
-    private static final String NULL_MARKER = "#";
-    private static final String DELIMITER = ",";
+    private int idx;
 
     // Encodes a tree to a single string.
     public String serialize(TreeNode root) {
@@ -15,30 +10,44 @@ public class Codec {
 
     private void buildString(TreeNode node, StringBuilder sb) {
         if (node == null) {
-            sb.append(NULL_MARKER).append(DELIMITER);
+            sb.append('#');
             return;
         }
-        sb.append(node.val).append(DELIMITER);
+        // Only append comma after numbers; '#' is single-char and needs no delimiter
+        sb.append(node.val).append(',');
         buildString(node.left, sb);
         buildString(node.right, sb);
     }
 
     // Decodes your encoded data to tree.
     public TreeNode deserialize(String data) {
-        Queue<String> nodes = new LinkedList<>(Arrays.asList(data.split(DELIMITER)));
-        return buildTree(nodes);
+        idx = 0;
+        return buildTree(data.toCharArray());
     }
 
-    private TreeNode buildTree(Queue<String> nodes) {
-        String val = nodes.poll();
-        if (val == null || val.equals(NULL_MARKER)) {
+    private TreeNode buildTree(char[] chars) {
+        if (chars[idx] == '#') {
+            idx++; // Advance past '#'
             return null;
         }
-        
-        TreeNode root = new TreeNode(Integer.parseInt(val));
-        root.left = buildTree(nodes);
-        root.right = buildTree(nodes);
-        return root;
+
+        // Fast manual integer parsing (handles negative signs and multi-digit ints)
+        boolean isNegative = false;
+        if (chars[idx] == '-') {
+            isNegative = true;
+            idx++;
+        }
+
+        int val = 0;
+        while (chars[idx] != ',') {
+            val = val * 10 + (chars[idx++] - '0');
+        }
+        idx++; // Advance past ','
+
+        TreeNode node = new TreeNode(isNegative ? -val : val);
+        node.left = buildTree(chars);
+        node.right = buildTree(chars);
+        return node;
     }
 }
 
