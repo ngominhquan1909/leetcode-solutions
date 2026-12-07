@@ -1,61 +1,98 @@
-import java.util.HashSet;
-import java.util.Set;
-
 class Solution {
     public boolean isRectangleCover(int[][] rectangles) {
-        if (rectangles == null || rectangles.length == 0) {
-            return false;
-        }
+        int n = rectangles.length;
+        if (n == 0) return false;
 
-        // Track the extreme boundaries of the overall bounding box
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE;
         int maxY = Integer.MIN_VALUE;
-
         long totalArea = 0;
-        Set<String> corners = new HashSet<>();
 
-        for (int[] rect : rectangles) {
-            int x1 = rect[0], y1 = rect[1];
-            int x2 = rect[2], y2 = rect[3];
+        // Capacity >= 8 * n guarantees at least 50% of slots remain untouched (state == 0),
+        // so tombstone probing always terminates quickly without needing deletion shifts.
+        int cap = 16;
+        while (cap < (n << 3)) {
+            cap <<= 1;
+        }
+        int mask = cap - 1;
+        long[] table = new long[cap];
+        byte[] state = new byte[cap]; // 0 = empty, 1 = occupied, 2 = deleted (tombstone)
+        int activeCorners = 0;
 
-            // 1. Update overall bounding box coordinates
-            minX = Math.min(minX, x1);
-            minY = Math.min(minY, y1);
-            maxX = Math.max(maxX, x2);
-            maxY = Math.max(maxY, y2);
+        for (int i = 0; i < n; i++) {
+            int[] r = rectangles[i];
+            int x1 = r[0], y1 = r[1], x2 = r[2], y2 = r[3];
 
-            // 2. Accumulate individual rectangle areas (use long to prevent overflow)
+            if (x1 < minX) minX = x1;
+            if (y1 < minY) minY = y1;
+            if (x2 > maxX) maxX = x2;
+            if (y2 > maxY) maxY = y2;
+
             totalArea += (long) (x2 - x1) * (y2 - y1);
 
-            // 3. Toggle the 4 corners of the current rectangle in the set
-            String[] rectCorners = {
-                x1 + " " + y1,
-                x1 + " " + y2,
-                x2 + " " + y1,
-                x2 + " " + y2
-            };
-
-            for (String corner : rectCorners) {
-                if (!corners.add(corner)) {
-                    corners.remove(corner);
-                }
-            }
+            activeCorners += toggle(table, state, mask, encode(x1, y1));
+            activeCorners += toggle(table, state, mask, encode(x1, y2));
+            activeCorners += toggle(table, state, mask, encode(x2, y1));
+            activeCorners += toggle(table, state, mask, encode(x2, y2));
         }
 
-        // Check 1: Exactly 4 corners must remain, matching the bounding box corners
-        if (corners.size() != 4 ||
-            !corners.contains(minX + " " + minY) ||
-            !corners.contains(minX + " " + maxY) ||
-            !corners.contains(maxX + " " + minY) ||
-            !corners.contains(maxX + " " + maxY)) {
+        if (totalArea != (long) (maxX - minX) * (maxY - minY)) {
             return false;
         }
 
-        // Check 2: Total area must match the bounding box area
-        long boundingBoxArea = (long) (maxX - minX) * (maxY - minY);
-        return totalArea == boundingBoxArea;
+        if (activeCorners != 4) {
+            return false;
+        }
+
+        return contains(table, state, mask, encode(minX, minY)) &&
+               contains(table, state, mask, encode(minX, maxY)) &&
+               contains(table, state, mask, encode(maxX, minY)) &&
+               contains(table, state, mask, encode(maxX, maxY));
+    }
+
+    private static long encode(int x, int y) {
+        return (((long) x) << 32) | (y & 0xFFFFFFFFL);
+    }
+
+    private static int hash(long key, int mask) {
+        key ^= (key >>> 33);
+        key *= 0xff51afd7ed558ccdL;
+        key ^= (key >>> 33);
+        return (int) key & mask;
+    }
+
+    private static int toggle(long[] table, byte[] state, int mask, long key) {
+        int idx = hash(key, mask);
+        int firstTombstone = -1;
+
+        while (state[idx] != 0) {
+            if (state[idx] == 1 && table[idx] == key) {
+                state[idx] = 2; // Mark deleted
+                return -1;
+            }
+            if (state[idx] == 2 && firstTombstone == -1) {
+                firstTombstone = idx;
+            }
+            idx = (idx + 1) & mask;
+        }
+
+        // Reuse the first tombstone encountered along the probe chain if available
+        int insertIdx = (firstTombstone != -1) ? firstTombstone : idx;
+        table[insertIdx] = key;
+        state[insertIdx] = 1;
+        return 1;
+    }
+
+    private static boolean contains(long[] table, byte[] state, int mask, long key) {
+        int idx = hash(key, mask);
+        while (state[idx] != 0) {
+            if (state[idx] == 1 && table[idx] == key) {
+                return true;
+            }
+            idx = (idx + 1) & mask;
+        }
+        return false;
     }
 }
 
