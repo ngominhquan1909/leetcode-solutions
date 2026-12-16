@@ -13,9 +13,7 @@ import static java.util.stream.Collectors.toList;
 class Result {
 
     static class Edge implements Comparable<Edge> {
-        int u;
-        int v;
-        int weight;
+        int u, v, weight;
 
         Edge(int u, int v, int weight) {
             this.u = u;
@@ -28,6 +26,7 @@ class Result {
             if (this.weight != other.weight) {
                 return Integer.compare(this.weight, other.weight);
             }
+            // HackerRank tie-breaker: smaller (u + v + weight) comes first
             return Integer.compare(this.u + this.v + this.weight, other.u + other.v + other.weight);
         }
     }
@@ -46,7 +45,7 @@ class Result {
             if (parent[i] == i) {
                 return i;
             }
-            return parent[i] = find(parent[i]);
+            return parent[i] = find(parent[i]); // Path compression
         }
 
         boolean union(int i, int j) {
@@ -66,6 +65,7 @@ class Result {
             edges.add(new Edge(gFrom.get(i), gTo.get(i), gWeight.get(i)));
         }
 
+        // Sort edges by weight (and tie-breaker rule)
         Collections.sort(edges);
 
         DSU dsu = new DSU(gNodes);
@@ -115,6 +115,7 @@ public class Solution {
 
         int res = Result.kruskals(gNodes, gFrom, gTo, gWeight);
 
+        // Required output writing for HackerRank
         bufferedWriter.write(String.valueOf(res));
         bufferedWriter.newLine();
 
@@ -122,7 +123,6 @@ public class Solution {
         bufferedWriter.close();
     }
 }
-```[cite: 2]
 
 
 // Synced seamlessly with LeetHub Pro
