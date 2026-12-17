@@ -4,54 +4,46 @@ import java.util.Map;
 class Solution {
     public int maxPoints(int[][] points) {
         int n = points.length;
-        if (n <= 2) {
-            return n;
-        }
+        if (n <= 2) return n;
 
-        int maxPoints = 1;
+        int max = 2;
 
         for (int i = 0; i < n; i++) {
-            // If remaining points can't beat our current max, stop early
-            if (maxPoints >= n - i) {
-                break;
-            }
-
-            Map<Long, Integer> slopeCounts = new HashMap<>();
+            Map<Long, Integer> slopes = new HashMap<>();
             int localMax = 0;
 
+            // Only check j > i to avoid duplicate pairs
             for (int j = i + 1; j < n; j++) {
                 int dx = points[j][0] - points[i][0];
                 int dy = points[j][1] - points[i][1];
 
-                int gcd = gcd(dx, dy);
-                dx /= gcd;
-                dy /= gcd;
+                int g = gcd(Math.abs(dx), Math.abs(dy));
+                dx /= g;
+                dy /= g;
 
-                // Normalize the sign so equivalent slopes share the exact same representation
+                // Canonicalize sign so (-1, 2) and (1, -2) produce the same key
                 if (dx < 0) {
                     dx = -dx;
                     dy = -dy;
                 } else if (dx == 0) {
-                    // Vertical line: standardize to (0, 1)
-                    dy = 1;
+                    dy = 1; // Vertical line
                 } else if (dy == 0) {
-                    // Horizontal line: standardize to (1, 0)
-                    dx = 1;
+                    dx = 1; // Horizontal line
                 }
 
-                // Pack (dx, dy) into a single 64-bit Long to avoid String allocation overhead
-                long key = ((long) dx << 32) | (dy & 0xFFFFFFFFL);
-                int count = slopeCounts.getOrDefault(key, 0) + 1;
-                slopeCounts.put(key, count);
+                // Pack (dy, dx) into a single long to avoid String allocation overhead
+                long key = (((long) dy) << 32) | (dx & 0xffffffffL);
+                int count = slopes.getOrDefault(key, 0) + 1;
+                slopes.put(key, count);
 
                 localMax = Math.max(localMax, count);
             }
 
-            // Add 1 to include the anchor point points[i] itself
-            maxPoints = Math.max(maxPoints, localMax + 1);
+            // +1 to include the anchor point points[i]
+            max = Math.max(max, localMax + 1);
         }
 
-        return maxPoints;
+        return max;
     }
 
     private int gcd(int a, int b) {
